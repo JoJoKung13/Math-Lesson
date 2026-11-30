@@ -50,6 +50,7 @@ input[type=text] { width:100%; }
 .sheet-title:empty { display:none; }
 .problem-grid { position:relative; flex:1 1 auto; min-height:0; display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); grid-template-rows:repeat(var(--rows),minmax(0,1fr)); }
 .problem-cell { min-width:0; min-height:0; overflow:hidden; padding:var(--pad); display:flex; align-items:flex-start; justify-content:center; }
+.problem-number { position:absolute; z-index:1; top:calc(var(--pad) / 2); left:var(--pad); color:var(--muted); font-size:9pt; font-weight:700; line-height:1; }
 .problem-grid.show-borders .problem-cell { outline:.25mm solid #d5d5d5; outline-offset:-.15mm; }
 .problem { width:100%; display:flex; flex-direction:column; align-items:center; font-family:"Tahoma","Noto Sans Thai",sans-serif; font-size:var(--font); line-height:1.1; color:#111; }
 .vertical { position:relative; width:max-content; max-width:100%; min-width:1.15em; font-variant-numeric:tabular-nums; }
@@ -89,8 +90,8 @@ input[type=text] { width:100%; }
 .app:fullscreen #previous-question { left:max(8px,env(safe-area-inset-left)); }
 .app:fullscreen #next-question { right:max(8px,env(safe-area-inset-right)); }
 .app.single-question .problem-cell { display:none; }
-.app.single-question .problem-cell.active-question { position:absolute; inset:0; display:block; width:100%; height:100%; padding:0; overflow:visible; z-index:2; }
-.app.single-question .problem-cell.active-question .problem { position:absolute; left:var(--question-x); top:calc(var(--question-y) + var(--pad)); transform:translateX(-50%); width:max-content; max-width:90%; font-size:clamp(36px,9vmin,100px); }
+.app.single-question .problem-cell.active-question { position:absolute; inset:0; grid-row:1/-1; grid-column:1/-1; display:block; width:100%; height:100%; padding:0; overflow:visible; z-index:2; }
+.app.single-question .problem-cell.active-question .problem { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:max-content; max-width:90%; font-size:clamp(36px,9vmin,100px); }
 .app.single-question .problem-cell.active-question .answer-space { min-height:1.2em; }
 .app.single-question .problem-cell.active-question .answer-value { min-height:1em; }
 .app.single-question .sheet:not(.active-sheet) { display:none; }
@@ -118,7 +119,7 @@ input[type=text] { width:100%; }
   .sheet { width:var(--page-width,210mm); height:var(--page-height,297mm); margin:0; box-shadow:none; break-after:page; page-break-after:always; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   .sheet { zoom:1 !important; }
   .app.single-question .sheet { display:flex !important; }
-  .app.single-question .problem-cell { position:relative !important; inset:auto !important; display:flex !important; width:auto !important; height:auto !important; padding:var(--pad) !important; overflow:hidden !important; z-index:auto !important; }
+  .app.single-question .problem-cell { position:relative !important; inset:auto !important; display:flex !important; grid-row:auto !important; grid-column:auto !important; width:auto !important; height:auto !important; padding:var(--pad) !important; overflow:hidden !important; z-index:auto !important; }
   .app.single-question .problem-cell .problem { position:static !important; left:auto !important; top:auto !important; transform:none !important; width:100% !important; max-width:none !important; font-size:var(--font) !important; }
   .sheet:last-child { break-after:avoid; page-break-after:auto; }
 }
@@ -245,8 +246,9 @@ function setQuestionTypes(total) {
   while(types.length < total) types.push(...chosen);
   return types.slice(0,total).sort(() => Math.random()-.5);
 }
-function problemNode(q) {
+function problemNode(q, questionNumber) {
   const cell=document.createElement('div'); cell.className='problem-cell';
+  const label=document.createElement('span'); label.className='problem-number'; label.textContent=`ข้อ ${questionNumber}`; label.setAttribute('aria-label',`ข้อ ${questionNumber}`); cell.append(label);
   const problem=document.createElement('div'); problem.className='problem';
   if (q.kind === 'divExact' || q.kind === 'divRemainder') {
     const vertical=document.createElement('div'); vertical.className='vertical';
@@ -283,6 +285,10 @@ function answerParts(q) {
   if(q.kind==='mul') return [String(q.a*q.b)];
   const quotient=Math.floor(q.a/q.b), remainder=q.a%q.b;
   return remainder ? [String(quotient),`เศษ ${remainder}`] : [String(quotient)];
+}
+function footerAnswerParts(q) {
+  if(q.kind==='divRemainder') return [`${Math.floor(q.a/q.b)} - ${q.a%q.b}`];
+  return answerParts(q);
 }
 function answerDigits(value) {
   return String(value).split(/(\d+)/).filter(Boolean).map(part=>{
@@ -426,12 +432,10 @@ function render(regenerate=false) {
     for(let i=0;i<pageCount;i++) {
       const sheet=sheetNodes[i];
       const grid=i===0?$('problem-grid'):sheet.querySelector('.problem-grid');
-      grid.replaceChildren(...currentPages[i].map(problemNode));
+      grid.replaceChildren(...currentPages[i].map((q,j)=>problemNode(q,i*count+j+1)));
       grid.querySelectorAll('.problem-cell').forEach((cell,j)=>{
         cell.dataset.question=String(i*count+j);
         cell.style.gridRow=String(Math.floor(j/cols)+1); cell.style.gridColumn=String(j%cols+1);
-        cell.style.setProperty('--question-x',`${((j%cols)+.5)/cols*100}%`);
-        cell.style.setProperty('--question-y',`${Math.floor(j/cols)/rows*100}%`);
       });
       grid.classList.toggle('show-borders',$('borders').checked);
       const margin=Math.max(3,Math.min(20,integer('page-margin',9)));
@@ -446,7 +450,7 @@ function render(regenerate=false) {
       sheet.style.setProperty('--font',`${font}pt`);
       sheet.classList.toggle('print-answers',$('print-answers').checked);
       const answerFooter=sheet.querySelector('.answer-footer');
-      const answers=currentPages[i].map((q,j)=>({number:`${i*count+j+1})`,value:answerParts(q)}));
+      const answers=currentPages[i].map((q,j)=>({number:`${i*count+j+1})`,value:footerAnswerParts(q)}));
       const table=document.createElement('table'); table.className='answer-table';
       const body=document.createElement('tbody');
       const rowCount=Math.max(2,Math.ceil(count/10)), columnCount=Math.ceil(count/rowCount);
