@@ -50,7 +50,7 @@ input[type=text] { width:100%; }
 .sheet-title:empty { display:none; }
 .problem-grid { position:relative; flex:1 1 auto; min-height:0; display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); grid-template-rows:repeat(var(--rows),minmax(0,1fr)); }
 .problem-cell { min-width:0; min-height:0; overflow:hidden; padding:var(--pad); display:flex; align-items:flex-start; justify-content:center; }
-.problem-number { position:absolute; z-index:1; top:calc(var(--pad) / 2); left:var(--pad); color:var(--muted); font-size:9pt; font-weight:700; line-height:1; }
+.problem-number { position:absolute; z-index:1; top:1mm; left:1mm; color:var(--muted); font-size:7.2pt; font-weight:700; line-height:1; }
 .problem-grid.show-borders .problem-cell { outline:.25mm solid #d5d5d5; outline-offset:-.15mm; }
 .problem { width:100%; display:flex; flex-direction:column; align-items:center; font-family:"Tahoma","Noto Sans Thai",sans-serif; font-size:var(--font); line-height:1.1; color:#111; }
 .vertical { position:relative; width:max-content; max-width:100%; min-width:1.15em; font-variant-numeric:tabular-nums; }
@@ -67,9 +67,10 @@ input[type=text] { width:100%; }
 .sheet.print-answers .answer-footer { display:block; }
 .answer-table { width:100%; table-layout:fixed; border-collapse:collapse; color:#c62828; text-align:left; font-size:10.5pt; line-height:1.15; font-variant-numeric:tabular-nums; }
 .answer-table td { padding:.35mm .6mm; border:.2mm solid #e8aaaa; text-align:left; vertical-align:top; white-space:nowrap; }
-.answer-entry { display:grid; grid-template-columns:2.3em minmax(0,1fr); align-items:start; gap:.5mm; }
+.answer-entry { display:flex; align-items:flex-start; gap:.3em; white-space:nowrap; }
 .answer-number { text-align:left; }
 .answer-lines { display:grid; gap:.08em; text-align:left; white-space:normal; overflow-wrap:anywhere; }
+.footer-answer-lines { display:block; white-space:nowrap; overflow-wrap:normal; }
 .division { display:flex; align-items:flex-end; white-space:nowrap; gap:0; }
 .divisor { line-height:1; padding-bottom:.02em; margin-right:.08em; }
 .division-number { position:relative; display:inline-grid; grid-auto-flow:column; grid-auto-columns:max-content; column-gap:var(--digit-gap); line-height:1; padding:.06em .06em 0; border-top:.075em solid #111; font-variant-numeric:tabular-nums; }
@@ -91,7 +92,7 @@ input[type=text] { width:100%; }
 .app:fullscreen #next-question { right:max(8px,env(safe-area-inset-right)); }
 .app.single-question .problem-cell { display:none; }
 .app.single-question .problem-cell.active-question { position:absolute; inset:0; grid-row:1/-1; grid-column:1/-1; display:block; width:100%; height:100%; padding:0; overflow:visible; z-index:2; }
-.app.single-question .problem-cell.active-question .problem { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:max-content; max-width:90%; font-size:clamp(36px,9vmin,100px); }
+.app.single-question .problem-cell.active-question .problem { position:absolute; left:50%; top:10%; transform:translateX(-50%); width:max-content; max-width:90%; font-size:clamp(36px,9vmin,100px); }
 .app.single-question .problem-cell.active-question .answer-space { min-height:1.2em; }
 .app.single-question .problem-cell.active-question .answer-value { min-height:1em; }
 .app.single-question .sheet:not(.active-sheet) { display:none; }
@@ -453,7 +454,11 @@ function render(regenerate=false) {
       const answers=currentPages[i].map((q,j)=>({number:`${i*count+j+1})`,value:footerAnswerParts(q)}));
       const table=document.createElement('table'); table.className='answer-table';
       const body=document.createElement('tbody');
-      const rowCount=Math.max(2,Math.ceil(count/10)), columnCount=Math.ceil(count/rowCount);
+      const longestAnswer=answers.reduce((longest,answer)=>Math.max(longest,answer.number.length+answer.value.join(' ').length),0);
+      const pageWidth=orientation==='landscape'?297:210;
+      const minCellWidth=Math.max(19,6+longestAnswer*2.2);
+      const columnCount=Math.max(1,Math.min(count,Math.floor((pageWidth-margin*2)/minCellWidth)));
+      const rowCount=Math.ceil(count/columnCount);
       for(let rowIndex=0;rowIndex<rowCount;rowIndex++) {
         const row=document.createElement('tr');
         for(let columnIndex=0;columnIndex<columnCount;columnIndex++) {
@@ -462,7 +467,7 @@ function render(regenerate=false) {
           const cell=document.createElement('td');
           const entry=document.createElement('div'); entry.className='answer-entry';
           const number=document.createElement('span'); number.className='answer-number'; number.textContent=answers[answerIndex].number;
-          const lines=document.createElement('div'); lines.className='answer-lines';
+          const lines=document.createElement('div'); lines.className='answer-lines footer-answer-lines';
           for(const part of answers[answerIndex].value) { const line=document.createElement('span'); line.textContent=part; lines.append(line); }
           entry.append(number,lines); cell.append(entry); row.append(cell);
         }
