@@ -57,13 +57,14 @@ input[type=text] { width:100%; }
 .vertical-bottom { display:flex; justify-content:flex-end; align-items:baseline; white-space:nowrap; border-bottom:.055em solid #111; padding-bottom:.06em; }
 .operator { position:absolute; right:-.72em; top:calc(100% + var(--number-gap) / 2); line-height:1.1; transform:translateY(-50%); }
 .operand { display:inline-grid; grid-auto-flow:column; grid-auto-columns:max-content; column-gap:var(--digit-gap); font-variant-numeric:tabular-nums; }
-.answer-space { height:.72em; }
-.answer-value { visibility:hidden; display:block; min-height:.72em; text-align:right; font-size:1em; line-height:1; color:#111; }
+.answer-space { min-height:.72em; margin-top:var(--number-gap); }
+.answer-value { visibility:hidden; display:block; min-height:.72em; text-align:right; font-size:1em; line-height:1; color:#c62828; font-variant-numeric:tabular-nums; }
 .problem-cell { position:relative; }
 .answer-reveal-active .answer-value { visibility:visible; }
-.answer-footer { display:none; flex:0 0 auto; min-height:4mm; padding-top:1mm; color:#333; text-align:center; font-size:7pt; line-height:1.2; }
-.sheet.print-answers .answer-footer { display:flex; flex-wrap:wrap; justify-content:center; gap:0 4mm; }
-.answer-footer span { white-space:nowrap; }
+.answer-footer { display:none; flex:0 0 auto; min-height:4mm; padding-top:1mm; }
+.sheet.print-answers .answer-footer { display:block; }
+.answer-table { width:100%; table-layout:fixed; border-collapse:collapse; color:#c62828; text-align:center; font-size:10.5pt; line-height:1.15; font-variant-numeric:tabular-nums; }
+.answer-table td { padding:.35mm .4mm; white-space:nowrap; }
 .division { display:flex; align-items:flex-end; white-space:nowrap; gap:0; }
 .divisor { line-height:1; padding-bottom:.02em; margin-right:.08em; }
 .division-number { position:relative; display:inline-grid; grid-auto-flow:column; grid-auto-columns:max-content; column-gap:var(--digit-gap); line-height:1; padding:.06em .06em 0; border-top:.075em solid #111; font-variant-numeric:tabular-nums; }
@@ -86,7 +87,7 @@ input[type=text] { width:100%; }
 .app.single-question .problem-cell { display:none; }
 .app.single-question .problem-cell.active-question { display:flex; grid-column:1/-1; grid-row:1/-1; align-items:center; }
 .app.single-question .problem-cell.active-question .problem { font-size:calc(var(--font) * 2); }
-.app.single-question .problem-cell.active-question .answer-space { height:1.2em; }
+.app.single-question .problem-cell.active-question .answer-space { min-height:1.2em; }
 .app.single-question .problem-cell.active-question .answer-value { min-height:1em; }
 .app.single-question .sheet:not(.active-sheet) { display:none; }
 @media print {
@@ -217,14 +218,16 @@ function problemNode(q) {
   const cell=document.createElement('div'); cell.className='problem-cell';
   const problem=document.createElement('div'); problem.className='problem';
   if (q.kind === 'divExact' || q.kind === 'divRemainder') {
+    const vertical=document.createElement('div'); vertical.className='vertical';
     const div=document.createElement('div'); div.className='division';
     const divisor=document.createElement('span'); divisor.className='divisor'; divisor.textContent=q.b;
     const dividend=document.createElement('span'); dividend.className='division-number';
     for (const digit of String(q.a)) { const d=document.createElement('span'); d.textContent=digit; dividend.append(d); }
     const divisionSign=document.createElement('span'); divisionSign.className='division-sign';
-    div.append(divisor,divisionSign,dividend); problem.append(div);
+    div.append(divisor,divisionSign,dividend); vertical.append(div);
     const answerSpace=document.createElement('div'); answerSpace.className='answer-space';
-    const answer=document.createElement('span'); answer.className='answer-value'; answer.textContent=answerText(q); answerSpace.append(answer); problem.append(answerSpace);
+    const answer=document.createElement('span'); answer.className='answer-value'; answer.append(...answerDigits(answerText(q))); answerSpace.append(answer); vertical.append(answerSpace);
+    problem.append(vertical);
   } else {
     const vertical=document.createElement('div'); vertical.className='vertical';
     const top=document.createElement('div'); top.className='vertical-top';
@@ -237,7 +240,7 @@ function problemNode(q) {
     top.append(topNumber,op); bottom.append(bottomNumber);
     vertical.append(top,bottom);
     const answerSpace=document.createElement('div'); answerSpace.className='answer-space';
-    const answer=document.createElement('span'); answer.className='answer-value'; answer.textContent=answerText(q); answerSpace.append(answer); vertical.append(answerSpace);
+    const answer=document.createElement('span'); answer.className='answer-value'; answer.append(...answerDigits(answerText(q))); answerSpace.append(answer); vertical.append(answerSpace);
     problem.append(vertical);
   }
   cell.append(problem);
@@ -249,6 +252,16 @@ function answerText(q) {
   if(q.kind==='mul') return q.a*q.b;
   const quotient=Math.floor(q.a/q.b), remainder=q.a%q.b;
   return remainder ? `${quotient} เศษ ${remainder}` : quotient;
+}
+function answerDigits(value) {
+  return String(value).split(/(\d+)/).filter(Boolean).map(part=>{
+    const node=document.createElement('span');
+    if (/^\d+$/.test(part)) {
+      node.className='operand';
+      for (const digit of part) { const digitNode=document.createElement('span'); digitNode.textContent=digit; node.append(digitNode); }
+    } else node.textContent=part;
+    return node;
+  });
 }
 let currentPages=[];
 let sheetNodes=[$('sheet')];
@@ -313,9 +326,20 @@ function render(regenerate=false) {
       sheet.style.setProperty('--font',`${font}pt`);
       sheet.classList.toggle('print-answers',$('print-answers').checked);
       const answerFooter=sheet.querySelector('.answer-footer');
-      answerFooter.replaceChildren(...currentPages[i].map((q,j)=>{
-        const item=document.createElement('span'); item.textContent=`${i*count+j+1}) ${answerText(q)}`; return item;
-      }));
+      const answers=currentPages[i].map((q,j)=>`${i*count+j+1}) ${answerText(q)}`);
+      const table=document.createElement('table'); table.className='answer-table';
+      const body=document.createElement('tbody');
+      const rowCount=Math.max(2,Math.ceil(count/10)), columnCount=Math.ceil(count/rowCount);
+      for(let rowIndex=0;rowIndex<rowCount;rowIndex++) {
+        const row=document.createElement('tr');
+        for(let columnIndex=0;columnIndex<columnCount;columnIndex++) {
+          const answerIndex=rowIndex*columnCount+columnIndex;
+          if(answerIndex>=answers.length) continue;
+          const cell=document.createElement('td'); cell.textContent=answers[answerIndex]; row.append(cell);
+        }
+        body.append(row);
+      }
+      table.append(body); answerFooter.replaceChildren(table);
       const title=i===0?$('sheet-title'):sheet.querySelector('.sheet-title'); title.textContent=$('title').value.trim();
     }
     $('count-label').textContent=`${pageCount} หน้า · หน้า ละ ${count} ข้อ (${rows} × ${cols})`;
