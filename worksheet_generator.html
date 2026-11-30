@@ -48,7 +48,7 @@ input[type=text] { width:100%; }
 @media screen { #pages .sheet { zoom:var(--preview-scale,1); } }
 .sheet-title { flex:0 0 auto; text-align:center; min-height:0; font-size:12pt; font-weight:700; margin:0 0 2mm; line-height:1.2; }
 .sheet-title:empty { display:none; }
-.problem-grid { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); grid-template-rows:repeat(var(--rows),minmax(0,1fr)); }
+.problem-grid { position:relative; flex:1 1 auto; min-height:0; display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); grid-template-rows:repeat(var(--rows),minmax(0,1fr)); }
 .problem-cell { min-width:0; min-height:0; overflow:hidden; padding:var(--pad); display:flex; align-items:flex-start; justify-content:center; }
 .problem-grid.show-borders .problem-cell { outline:.25mm solid #d5d5d5; outline-offset:-.15mm; }
 .problem { width:100%; display:flex; flex-direction:column; align-items:center; font-family:"Tahoma","Noto Sans Thai",sans-serif; font-size:var(--font); line-height:1.1; color:#111; }
@@ -89,8 +89,8 @@ input[type=text] { width:100%; }
 .app:fullscreen #previous-question { left:max(8px,env(safe-area-inset-left)); }
 .app:fullscreen #next-question { right:max(8px,env(safe-area-inset-right)); }
 .app.single-question .problem-cell { display:none; }
-.app.single-question .problem-cell.active-question { display:flex; overflow:visible; z-index:2; }
-.app.single-question .problem-cell.active-question .problem { font-size:clamp(36px,9vmin,100px); }
+.app.single-question .problem-cell.active-question { position:absolute; inset:0; display:block; width:100%; height:100%; padding:0; overflow:visible; z-index:2; }
+.app.single-question .problem-cell.active-question .problem { position:absolute; left:var(--question-x); top:calc(var(--question-y) + var(--pad)); transform:translateX(-50%); width:max-content; max-width:90%; font-size:clamp(36px,9vmin,100px); }
 .app.single-question .problem-cell.active-question .answer-space { min-height:1.2em; }
 .app.single-question .problem-cell.active-question .answer-value { min-height:1em; }
 .app.single-question .sheet:not(.active-sheet) { display:none; }
@@ -118,7 +118,8 @@ input[type=text] { width:100%; }
   .sheet { width:var(--page-width,210mm); height:var(--page-height,297mm); margin:0; box-shadow:none; break-after:page; page-break-after:always; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   .sheet { zoom:1 !important; }
   .app.single-question .sheet { display:flex !important; }
-  .app.single-question .problem-cell { display:flex !important; grid-column:auto; grid-row:auto; }
+  .app.single-question .problem-cell { position:relative !important; inset:auto !important; display:flex !important; width:auto !important; height:auto !important; padding:var(--pad) !important; overflow:hidden !important; z-index:auto !important; }
+  .app.single-question .problem-cell .problem { position:static !important; left:auto !important; top:auto !important; transform:none !important; width:100% !important; max-width:none !important; font-size:var(--font) !important; }
   .sheet:last-child { break-after:avoid; page-break-after:auto; }
 }
 </style>
@@ -281,7 +282,7 @@ function answerParts(q) {
   if(q.kind==='sub') return [String(q.a-q.b)];
   if(q.kind==='mul') return [String(q.a*q.b)];
   const quotient=Math.floor(q.a/q.b), remainder=q.a%q.b;
-  return remainder ? [`ผลหาร ${quotient}`,`เศษ ${remainder}`] : [String(quotient)];
+  return remainder ? [String(quotient),`เศษ ${remainder}`] : [String(quotient)];
 }
 function answerDigits(value) {
   return String(value).split(/(\d+)/).filter(Boolean).map(part=>{
@@ -429,6 +430,8 @@ function render(regenerate=false) {
       grid.querySelectorAll('.problem-cell').forEach((cell,j)=>{
         cell.dataset.question=String(i*count+j);
         cell.style.gridRow=String(Math.floor(j/cols)+1); cell.style.gridColumn=String(j%cols+1);
+        cell.style.setProperty('--question-x',`${((j%cols)+.5)/cols*100}%`);
+        cell.style.setProperty('--question-y',`${Math.floor(j/cols)/rows*100}%`);
       });
       grid.classList.toggle('show-borders',$('borders').checked);
       const margin=Math.max(3,Math.min(20,integer('page-margin',9)));
