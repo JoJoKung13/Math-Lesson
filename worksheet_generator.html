@@ -58,16 +58,17 @@ input[type=text] { width:100%; }
 .operator { position:absolute; right:-.72em; top:calc(100% + var(--number-gap) / 2); line-height:1.1; transform:translateY(-50%); }
 .operand { display:inline-grid; grid-auto-flow:column; grid-auto-columns:max-content; column-gap:var(--digit-gap); font-variant-numeric:tabular-nums; }
 .answer-space { width:100%; min-height:.72em; margin-top:var(--number-gap); }
-.answer-value { visibility:hidden; display:flex; flex-wrap:wrap; justify-content:center; gap:0 var(--digit-gap); max-width:100%; min-height:.72em; text-align:center; font-size:1em; line-height:1; color:#c62828; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.answer-value { visibility:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.12em; max-width:100%; min-height:.72em; text-align:center; font-size:1em; line-height:1; color:#c62828; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.answer-line { display:flex; flex-wrap:wrap; justify-content:center; gap:0 var(--digit-gap); max-width:100%; }
 .problem-cell { position:relative; }
 .answer-reveal-active .answer-value { visibility:visible; }
 .answer-footer { display:none; flex:0 0 auto; min-height:4mm; padding-top:1mm; }
 .sheet.print-answers .answer-footer { display:block; }
-.answer-table { width:100%; table-layout:fixed; border-collapse:collapse; color:#c62828; text-align:center; font-size:10.5pt; line-height:1.15; font-variant-numeric:tabular-nums; }
-.answer-table td { padding:.35mm .6mm; border:.2mm solid #e8aaaa; white-space:nowrap; }
-.answer-entry { display:grid; grid-template-columns:2.3em minmax(0,1fr); align-items:center; gap:.5mm; }
-.answer-number { text-align:right; }
-.answer-result { text-align:left; white-space:normal; overflow-wrap:anywhere; }
+.answer-table { width:100%; table-layout:fixed; border-collapse:collapse; color:#c62828; text-align:left; font-size:10.5pt; line-height:1.15; font-variant-numeric:tabular-nums; }
+.answer-table td { padding:.35mm .6mm; border:.2mm solid #e8aaaa; text-align:left; vertical-align:top; white-space:nowrap; }
+.answer-entry { display:grid; grid-template-columns:2.3em minmax(0,1fr); align-items:start; gap:.5mm; }
+.answer-number { text-align:left; }
+.answer-lines { display:grid; gap:.08em; text-align:left; white-space:normal; overflow-wrap:anywhere; }
 .division { display:flex; align-items:flex-end; white-space:nowrap; gap:0; }
 .divisor { line-height:1; padding-bottom:.02em; margin-right:.08em; }
 .division-number { position:relative; display:inline-grid; grid-auto-flow:column; grid-auto-columns:max-content; column-gap:var(--digit-gap); line-height:1; padding:.06em .06em 0; border-top:.075em solid #111; font-variant-numeric:tabular-nums; }
@@ -88,7 +89,7 @@ input[type=text] { width:100%; }
 .app:fullscreen #previous-question { left:max(8px,env(safe-area-inset-left)); }
 .app:fullscreen #next-question { right:max(8px,env(safe-area-inset-right)); }
 .app.single-question .problem-cell { display:none; }
-.app.single-question .problem-cell.active-question { display:flex; grid-column:1/-1; grid-row:1/-1; align-items:center; }
+.app.single-question .problem-cell.active-question { display:flex; overflow:visible; z-index:2; }
 .app.single-question .problem-cell.active-question .problem { font-size:clamp(36px,9vmin,100px); }
 .app.single-question .problem-cell.active-question .answer-space { min-height:1.2em; }
 .app.single-question .problem-cell.active-question .answer-value { min-height:1em; }
@@ -269,16 +270,18 @@ function problemNode(q) {
     problem.append(vertical);
   }
   const answerSpace=document.createElement('div'); answerSpace.className='answer-space';
-  const answer=document.createElement('span'); answer.className='answer-value'; answer.append(...answerDigits(answerText(q))); answerSpace.append(answer); problem.append(answerSpace);
+  const answer=document.createElement('span'); answer.className='answer-value';
+  for(const part of answerParts(q)) { const line=document.createElement('span'); line.className='answer-line'; line.append(...answerDigits(part)); answer.append(line); }
+  answerSpace.append(answer); problem.append(answerSpace);
   cell.append(problem);
   return cell;
 }
-function answerText(q) {
-  if(q.kind==='add') return q.a+q.b;
-  if(q.kind==='sub') return q.a-q.b;
-  if(q.kind==='mul') return q.a*q.b;
+function answerParts(q) {
+  if(q.kind==='add') return [String(q.a+q.b)];
+  if(q.kind==='sub') return [String(q.a-q.b)];
+  if(q.kind==='mul') return [String(q.a*q.b)];
   const quotient=Math.floor(q.a/q.b), remainder=q.a%q.b;
-  return remainder ? `${quotient} เศษ ${remainder}` : quotient;
+  return remainder ? [`ผลหาร ${quotient}`,`เศษ ${remainder}`] : [String(quotient)];
 }
 function answerDigits(value) {
   return String(value).split(/(\d+)/).filter(Boolean).map(part=>{
@@ -423,7 +426,10 @@ function render(regenerate=false) {
       const sheet=sheetNodes[i];
       const grid=i===0?$('problem-grid'):sheet.querySelector('.problem-grid');
       grid.replaceChildren(...currentPages[i].map(problemNode));
-      grid.querySelectorAll('.problem-cell').forEach((cell,j)=>cell.dataset.question=String(i*count+j));
+      grid.querySelectorAll('.problem-cell').forEach((cell,j)=>{
+        cell.dataset.question=String(i*count+j);
+        cell.style.gridRow=String(Math.floor(j/cols)+1); cell.style.gridColumn=String(j%cols+1);
+      });
       grid.classList.toggle('show-borders',$('borders').checked);
       const margin=Math.max(3,Math.min(20,integer('page-margin',9)));
       const pad=Math.max(0,Math.min(12,integer('cell-pad',2)));
@@ -437,7 +443,7 @@ function render(regenerate=false) {
       sheet.style.setProperty('--font',`${font}pt`);
       sheet.classList.toggle('print-answers',$('print-answers').checked);
       const answerFooter=sheet.querySelector('.answer-footer');
-      const answers=currentPages[i].map((q,j)=>({number:`${i*count+j+1})`,value:answerText(q)}));
+      const answers=currentPages[i].map((q,j)=>({number:`${i*count+j+1})`,value:answerParts(q)}));
       const table=document.createElement('table'); table.className='answer-table';
       const body=document.createElement('tbody');
       const rowCount=Math.max(2,Math.ceil(count/10)), columnCount=Math.ceil(count/rowCount);
@@ -449,8 +455,9 @@ function render(regenerate=false) {
           const cell=document.createElement('td');
           const entry=document.createElement('div'); entry.className='answer-entry';
           const number=document.createElement('span'); number.className='answer-number'; number.textContent=answers[answerIndex].number;
-          const value=document.createElement('span'); value.className='answer-result'; value.textContent=answers[answerIndex].value;
-          entry.append(number,value); cell.append(entry); row.append(cell);
+          const lines=document.createElement('div'); lines.className='answer-lines';
+          for(const part of answers[answerIndex].value) { const line=document.createElement('span'); line.textContent=part; lines.append(line); }
+          entry.append(number,lines); cell.append(entry); row.append(cell);
         }
         body.append(row);
       }
