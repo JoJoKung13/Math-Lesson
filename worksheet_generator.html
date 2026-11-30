@@ -51,14 +51,14 @@ input[type=text] { width:100%; }
 .problem-grid { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); grid-template-rows:repeat(var(--rows),minmax(0,1fr)); }
 .problem-cell { min-width:0; min-height:0; overflow:hidden; padding:var(--pad); display:flex; align-items:flex-start; justify-content:center; }
 .problem-grid.show-borders .problem-cell { outline:.25mm solid #d5d5d5; outline-offset:-.15mm; }
-.problem { font-family:"Tahoma","Noto Sans Thai",sans-serif; font-size:var(--font); line-height:1.1; color:#111; }
+.problem { width:100%; display:flex; flex-direction:column; align-items:center; font-family:"Tahoma","Noto Sans Thai",sans-serif; font-size:var(--font); line-height:1.1; color:#111; }
 .vertical { position:relative; width:max-content; max-width:100%; min-width:1.15em; font-variant-numeric:tabular-nums; }
 .vertical-top { position:relative; display:flex; justify-content:flex-end; align-items:baseline; white-space:nowrap; margin-bottom:var(--number-gap); }
 .vertical-bottom { display:flex; justify-content:flex-end; align-items:baseline; white-space:nowrap; border-bottom:.055em solid #111; padding-bottom:.06em; }
 .operator { position:absolute; right:-.72em; top:calc(100% + var(--number-gap) / 2); line-height:1.1; transform:translateY(-50%); }
 .operand { display:inline-grid; grid-auto-flow:column; grid-auto-columns:max-content; column-gap:var(--digit-gap); font-variant-numeric:tabular-nums; }
-.answer-space { min-height:.72em; margin-top:var(--number-gap); }
-.answer-value { visibility:hidden; display:block; min-height:.72em; text-align:right; font-size:1em; line-height:1; color:#c62828; font-variant-numeric:tabular-nums; }
+.answer-space { width:100%; min-height:.72em; margin-top:var(--number-gap); }
+.answer-value { visibility:hidden; display:flex; flex-wrap:wrap; justify-content:center; gap:0 var(--digit-gap); max-width:100%; min-height:.72em; text-align:center; font-size:1em; line-height:1; color:#c62828; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .problem-cell { position:relative; }
 .answer-reveal-active .answer-value { visibility:visible; }
 .answer-footer { display:none; flex:0 0 auto; min-height:4mm; padding-top:1mm; }
@@ -67,7 +67,7 @@ input[type=text] { width:100%; }
 .answer-table td { padding:.35mm .6mm; border:.2mm solid #e8aaaa; white-space:nowrap; }
 .answer-entry { display:grid; grid-template-columns:2.3em minmax(0,1fr); align-items:center; gap:.5mm; }
 .answer-number { text-align:right; }
-.answer-result { text-align:left; }
+.answer-result { text-align:left; white-space:normal; overflow-wrap:anywhere; }
 .division { display:flex; align-items:flex-end; white-space:nowrap; gap:0; }
 .divisor { line-height:1; padding-bottom:.02em; margin-right:.08em; }
 .division-number { position:relative; display:inline-grid; grid-auto-flow:column; grid-auto-columns:max-content; column-gap:var(--digit-gap); line-height:1; padding:.06em .06em 0; border-top:.075em solid #111; font-variant-numeric:tabular-nums; }
@@ -102,8 +102,9 @@ input[type=text] { width:100%; }
 .app:fullscreen .writing-toolbar { position:fixed; z-index:11; left:max(10px,env(safe-area-inset-left)); top:max(10px,env(safe-area-inset-top)); display:grid; gap:8px; width:min(210px,calc(100vw - 20px)); padding:10px; border:1px solid var(--line); border-radius:12px; background:#fffF; box-shadow:0 4px 20px #17202b33; }
 .writing-toolbar h2 { margin:0; font-size:13px; }
 .writing-toolbar button,.writing-toolbar select { min-height:36px; padding:7px 9px; font-size:12px; white-space:nowrap; }
-.writing-controls { display:flex; flex-wrap:wrap; gap:6px; }
-.writing-options { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.writing-session,.writing-controls,.writing-options { display:grid; grid-template-columns:1fr; gap:8px; }
+.writing-controls { padding-top:8px; border-top:1px solid var(--line); }
+.writing-clear { padding-top:8px; border-top:1px solid var(--line); }
 .writing-toolbar .field { font-size:11px; }
 .app:fullscreen.draw-mode #draw-toggle { background:#b42318; color:#fff; }
 @media print {
@@ -180,11 +181,13 @@ input[type=text] { width:100%; }
   <div class="fullscreen-toolbar" aria-label="เครื่องมือโหมดเต็มจอ"><button id="fullscreen-generate">สุ่มใหม่</button><button id="single-question" class="secondary" aria-pressed="false">ดูทีละข้อ</button><button id="exit-fullscreen" class="secondary">ออก</button></div>
   <section class="writing-toolbar" aria-label="เครื่องมือเขียนคำตอบ">
     <h2>เครื่องมือเขียน</h2>
-    <div class="writing-controls"><button id="draw-toggle">ทำเลย</button><button id="undo-drawing" class="secondary">ย้อนกลับ</button><button id="clear-drawing" class="secondary">ล้างทั้งหมด</button></div>
+    <div class="writing-session"><button id="draw-toggle">ทำเลย</button></div>
+    <div class="writing-controls"><button id="undo-drawing" class="secondary">ย้อนกลับ</button></div>
     <div class="writing-options">
       <label class="field">สี<select id="pen-color"><option value="#17202b">ดำ</option><option value="#c62828">แดง</option><option value="#1565c0">น้ำเงิน</option><option value="#2e7d32">เขียว</option></select></label>
       <label class="field">ขนาด<select id="pen-size"><option value="2">เล็ก</option><option value="4" selected>กลาง</option><option value="7">ใหญ่</option><option value="10">ใหญ่มาก</option></select></label>
     </div>
+    <div class="writing-clear"><button id="clear-drawing" class="secondary">ล้างทั้งหมด</button></div>
   </section>
   <output id="question-counter" class="question-counter" aria-live="polite"></output>
   <canvas id="drawing-canvas" class="drawing-canvas" aria-label="พื้นที่เขียนคำตอบด้วยลายมือ"></canvas>
@@ -251,8 +254,6 @@ function problemNode(q) {
     for (const digit of String(q.a)) { const d=document.createElement('span'); d.textContent=digit; dividend.append(d); }
     const divisionSign=document.createElement('span'); divisionSign.className='division-sign';
     div.append(divisor,divisionSign,dividend); vertical.append(div);
-    const answerSpace=document.createElement('div'); answerSpace.className='answer-space';
-    const answer=document.createElement('span'); answer.className='answer-value'; answer.append(...answerDigits(answerText(q))); answerSpace.append(answer); vertical.append(answerSpace);
     problem.append(vertical);
   } else {
     const vertical=document.createElement('div'); vertical.className='vertical';
@@ -265,10 +266,10 @@ function problemNode(q) {
     const op=document.createElement('span'); op.className='operator'; op.textContent={add:'+',sub:'\u2212',mul:'\u00D7'}[q.kind];
     top.append(topNumber,op); bottom.append(bottomNumber);
     vertical.append(top,bottom);
-    const answerSpace=document.createElement('div'); answerSpace.className='answer-space';
-    const answer=document.createElement('span'); answer.className='answer-value'; answer.append(...answerDigits(answerText(q))); answerSpace.append(answer); vertical.append(answerSpace);
     problem.append(vertical);
   }
+  const answerSpace=document.createElement('div'); answerSpace.className='answer-space';
+  const answer=document.createElement('span'); answer.className='answer-value'; answer.append(...answerDigits(answerText(q))); answerSpace.append(answer); problem.append(answerSpace);
   cell.append(problem);
   return cell;
 }
@@ -316,6 +317,7 @@ let currentStroke=null;
 const questionDrawings=new Map();
 const drawingHistory=[];
 function questionCells() { return sheetNodes.flatMap(sheet=>Array.from(sheet.querySelectorAll('.problem-cell'))); }
+function drawingAnchor(cell) { return cell.querySelector('.vertical')||cell.querySelector('.problem'); }
 function drawingCellAt(x,y) {
   return questionCells().find(cell=>{
     const rect=cell.getBoundingClientRect();
@@ -334,10 +336,12 @@ function drawStroke(stroke,rect) {
 function redrawDrawings() {
   drawingContext.clearRect(0,0,window.innerWidth,window.innerHeight);
   for(const cell of questionCells()) {
-    const question=Number(cell.dataset.question), rect=cell.getBoundingClientRect();
-    if(!rect.width||!rect.height) continue;
+    const question=Number(cell.dataset.question), anchor=drawingAnchor(cell), rect=anchor.getBoundingClientRect(), clip=cell.getBoundingClientRect();
+    if(!rect.width||!rect.height||!clip.width||!clip.height) continue;
+    drawingContext.save(); drawingContext.beginPath(); drawingContext.rect(clip.left,clip.top,clip.width,clip.height); drawingContext.clip();
     for(const stroke of questionDrawings.get(question)||[]) drawStroke(stroke,rect);
     if(currentStroke?.question===question) drawStroke(currentStroke,rect);
+    drawingContext.restore();
   }
 }
 function clearAllDrawings() { questionDrawings.clear(); drawingHistory.length=0; currentStroke=null; drawing=false; redrawDrawings(); }
@@ -368,23 +372,19 @@ function setDrawingMode(enabled) {
   $('draw-toggle').setAttribute('aria-pressed',String(enabled));
   $('draw-toggle').textContent=enabled?'จบการเขียน':'ทำเลย';
 }
-function drawingPoint(event) {
-  const rect=drawingCanvas.getBoundingClientRect();
-  return [event.clientX-rect.left,event.clientY-rect.top];
-}
 drawingCanvas.addEventListener('pointerdown',event=>{
   if(!document.fullscreenElement||!$('app').classList.contains('draw-mode')) return;
   const cell=drawingCellAt(event.clientX,event.clientY); if(!cell) return;
   event.preventDefault(); drawing=true; drawingCanvas.setPointerCapture(event.pointerId);
-  const question=Number(cell.dataset.question),rect=cell.getBoundingClientRect(),point=drawingPoint(event);
-  currentStroke={question,color:$('pen-color').value,width:Number($('pen-size').value),points:[[Math.min(1,Math.max(0,(point[0]-rect.left)/rect.width)),Math.min(1,Math.max(0,(point[1]-rect.top)/rect.height))]]};
+  const question=Number(cell.dataset.question),rect=drawingAnchor(cell).getBoundingClientRect();
+  currentStroke={question,color:$('pen-color').value,width:Number($('pen-size').value),points:[[(event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height]]};
   redrawDrawings();
 });
 drawingCanvas.addEventListener('pointermove',event=>{
   if(!drawing||!currentStroke) return;
   const cell=questionCells().find(node=>Number(node.dataset.question)===currentStroke.question); if(!cell) return;
-  const rect=cell.getBoundingClientRect(),point=drawingPoint(event);
-  currentStroke.points.push([Math.min(1,Math.max(0,(point[0]-rect.left)/rect.width)),Math.min(1,Math.max(0,(point[1]-rect.top)/rect.height))]);
+  const rect=drawingAnchor(cell).getBoundingClientRect();
+  currentStroke.points.push([(event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height]);
   redrawDrawings();
 });
 for(const eventName of ['pointerup','pointercancel','lostpointercapture']) drawingCanvas.addEventListener(eventName,finishStroke);
