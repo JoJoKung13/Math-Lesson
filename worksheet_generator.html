@@ -58,9 +58,12 @@ input[type=text] { width:100%; }
 .operator { position:absolute; right:-.72em; top:calc(100% + var(--number-gap) / 2); line-height:1.1; transform:translateY(-50%); }
 .operand { display:inline-grid; grid-auto-flow:column; grid-auto-columns:max-content; column-gap:var(--digit-gap); font-variant-numeric:tabular-nums; }
 .answer-space { height:.72em; }
+.answer-value { visibility:hidden; display:block; min-height:.72em; text-align:right; font-size:1em; line-height:1; color:#111; }
 .problem-cell { position:relative; }
-.answer-key { display:none; position:absolute; left:var(--pad); right:var(--pad); bottom:1mm; text-align:center; color:#444; font-size:7pt; line-height:1; }
-.sheet.print-answers .answer-key,.answer-reveal-active .answer-key { display:block; }
+.answer-reveal-active .answer-value { visibility:visible; }
+.answer-footer { display:none; flex:0 0 auto; min-height:4mm; padding-top:1mm; color:#333; text-align:center; font-size:7pt; line-height:1.2; }
+.sheet.print-answers .answer-footer { display:flex; flex-wrap:wrap; justify-content:center; gap:0 4mm; }
+.answer-footer span { white-space:nowrap; }
 .division { display:flex; align-items:flex-end; white-space:nowrap; gap:0; }
 .divisor { line-height:1; padding-bottom:.02em; margin-right:.08em; }
 .division-number { position:relative; display:inline-grid; grid-auto-flow:column; grid-auto-columns:max-content; column-gap:var(--digit-gap); line-height:1; padding:.06em .06em 0; border-top:.075em solid #111; font-variant-numeric:tabular-nums; }
@@ -84,7 +87,7 @@ input[type=text] { width:100%; }
 .app.single-question .problem-cell.active-question { display:flex; grid-column:1/-1; grid-row:1/-1; align-items:center; }
 .app.single-question .problem-cell.active-question .problem { font-size:calc(var(--font) * 2); }
 .app.single-question .problem-cell.active-question .answer-space { height:1.2em; }
-.app.single-question .problem-cell.active-question .answer-key { font-size:10pt; }
+.app.single-question .problem-cell.active-question .answer-value { min-height:1em; }
 .app.single-question .sheet:not(.active-sheet) { display:none; }
 @media print {
   @page { size:A4; margin:0; }
@@ -144,7 +147,7 @@ input[type=text] { width:100%; }
         <label class="field">ระยะห่างระหว่างตัวเลข (มม.)<input id="digit-gap" type="number" min="0" max="10" step="0.1" value="2"></label>
         <label class="field">ขอบกระดาษ (มม.)<input id="page-margin" type="number" min="3" max="20" step="1" value="9"></label>
         <label class="field full">หัวกระดาษ (เว้นว่างได้)<input id="title" type="text" value="แบบฝึกหัดคณิตศาสตร์" maxlength="45"></label>
-        <label class="field full"><span><input id="print-answers" type="checkbox"> เฉลย (พิมพ์คำตอบเล็ก ๆ ท้ายแต่ละข้อ)</span></label>
+        <label class="field full"><span><input id="print-answers" type="checkbox"> เฉลย (พิมพ์คำตอบ ท้ายกระดาษ)</span></label>
       </div>
       <label class="toggle"><input id="borders" type="checkbox" checked> แสดงกรอบช่องโจทย์ (ช่วยดูระยะก่อนพิมพ์)</label>
       <div class="actions"><button id="generate">สุ่มโจทย์ชุดใหม่</button><button id="print" class="secondary">พิมพ์ / บันทึก PDF</button><button id="fullscreen" class="secondary">เต็มจอ</button></div>
@@ -152,7 +155,7 @@ input[type=text] { width:100%; }
     </section>
     <section class="preview-panel" aria-label="ตัวอย่างก่อนพิมพ์">
       <div class="preview-head"><span>ตัวอย่างหน้า A4</span><span id="count-label" class="status"></span></div>
-      <div class="paper-wrap"><div id="pages"><article id="sheet" class="sheet"><div id="sheet-title" class="sheet-title"></div><div id="problem-grid" class="problem-grid"></div></article></div></div>
+      <div class="paper-wrap"><div id="pages"><article id="sheet" class="sheet"><div id="sheet-title" class="sheet-title"></div><div id="problem-grid" class="problem-grid"></div><footer class="answer-footer"></footer></article></div></div>
     </section>
   </div>
   <button id="answer-reveal" class="answer-reveal" aria-label="กดค้างเพื่อดูคำตอบ" aria-pressed="false">กดค้างดูเฉลย</button>
@@ -220,6 +223,8 @@ function problemNode(q) {
     for (const digit of String(q.a)) { const d=document.createElement('span'); d.textContent=digit; dividend.append(d); }
     const divisionSign=document.createElement('span'); divisionSign.className='division-sign';
     div.append(divisor,divisionSign,dividend); problem.append(div);
+    const answerSpace=document.createElement('div'); answerSpace.className='answer-space';
+    const answer=document.createElement('span'); answer.className='answer-value'; answer.textContent=answerText(q); answerSpace.append(answer); problem.append(answerSpace);
   } else {
     const vertical=document.createElement('div'); vertical.className='vertical';
     const top=document.createElement('div'); top.className='vertical-top';
@@ -231,11 +236,11 @@ function problemNode(q) {
     const op=document.createElement('span'); op.className='operator'; op.textContent={add:'+',sub:'\u2212',mul:'\u00D7'}[q.kind];
     top.append(topNumber,op); bottom.append(bottomNumber);
     vertical.append(top,bottom);
-    const answer=document.createElement('div'); answer.className='answer-space'; vertical.append(answer);
+    const answerSpace=document.createElement('div'); answerSpace.className='answer-space';
+    const answer=document.createElement('span'); answer.className='answer-value'; answer.textContent=answerText(q); answerSpace.append(answer); vertical.append(answerSpace);
     problem.append(vertical);
   }
   cell.append(problem);
-  const answer=document.createElement('div'); answer.className='answer-key'; answer.textContent=`เฉลย: ${answerText(q)}`; cell.append(answer);
   return cell;
 }
 function answerText(q) {
@@ -307,6 +312,10 @@ function render(regenerate=false) {
       sheet.style.setProperty('--number-gap',`${numberGap}mm`); sheet.style.setProperty('--digit-gap',`${digitGap}mm`);
       sheet.style.setProperty('--font',`${font}pt`);
       sheet.classList.toggle('print-answers',$('print-answers').checked);
+      const answerFooter=sheet.querySelector('.answer-footer');
+      answerFooter.replaceChildren(...currentPages[i].map((q,j)=>{
+        const item=document.createElement('span'); item.textContent=`${i*count+j+1}) ${answerText(q)}`; return item;
+      }));
       const title=i===0?$('sheet-title'):sheet.querySelector('.sheet-title'); title.textContent=$('title').value.trim();
     }
     $('count-label').textContent=`${pageCount} หน้า · หน้า ละ ${count} ข้อ (${rows} × ${cols})`;
