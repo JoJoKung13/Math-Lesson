@@ -37,6 +37,8 @@ input[type=text] { width:100%; }
 .actions { display:flex; gap:9px; margin-top:17px; }
 .actions button { flex:1; }
 .fullscreen-toolbar { display:none; }
+.answer-reveal { position:fixed; z-index:12; left:max(12px,env(safe-area-inset-left)); bottom:max(12px,env(safe-area-inset-bottom)); min-height:42px; padding:9px 14px; box-shadow:0 3px 14px #17202b33; touch-action:none; user-select:none; }
+.question-nav { display:none; }
 .hint { min-height:20px; margin:10px 0 0; color:#a33333; font-size:12px; }
 .preview-panel { min-width:0; }
 .preview-head { display:flex; justify-content:space-between; gap:12px; align-items:center; margin:0 0 9px; color:var(--muted); font-size:13px; }
@@ -56,6 +58,9 @@ input[type=text] { width:100%; }
 .operator { position:absolute; right:-.72em; top:calc(100% + var(--number-gap) / 2); line-height:1.1; transform:translateY(-50%); }
 .operand { display:inline-grid; grid-auto-flow:column; grid-auto-columns:max-content; column-gap:var(--digit-gap); font-variant-numeric:tabular-nums; }
 .answer-space { height:.72em; }
+.problem-cell { position:relative; }
+.answer-key { display:none; position:absolute; left:var(--pad); right:var(--pad); bottom:1mm; text-align:center; color:#444; font-size:7pt; line-height:1; }
+.sheet.print-answers .answer-key,.answer-reveal-active .answer-key { display:block; }
 .division { display:flex; align-items:flex-end; white-space:nowrap; gap:0; }
 .divisor { line-height:1; padding-bottom:.02em; margin-right:.08em; }
 .division-number { position:relative; display:inline-grid; grid-auto-flow:column; grid-auto-columns:max-content; column-gap:var(--digit-gap); line-height:1; padding:.06em .06em 0; border-top:.075em solid #111; font-variant-numeric:tabular-nums; }
@@ -69,18 +74,29 @@ input[type=text] { width:100%; }
 .app:fullscreen .controls { display:none; }
 .app:fullscreen .topbar,.app:fullscreen .preview-head { display:none; }
 .app:fullscreen .preview-panel { height:100vh; height:100dvh; display:flex; flex-direction:column; }
-.app:fullscreen .paper-wrap { flex:1 1 auto; min-height:0; padding:0 0 90px; }
-.app:fullscreen .fullscreen-toolbar { position:fixed; z-index:10; left:50%; bottom:max(14px,env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; gap:10px; padding:10px; border:1px solid var(--line); border-radius:14px; background:#fff; box-shadow:0 4px 20px #17202b33; }
-.app:fullscreen .fullscreen-toolbar button { min-height:48px; padding:12px 20px; white-space:nowrap; }
+.app:fullscreen .paper-wrap { flex:1 1 auto; min-height:0; padding:0 0 12px; }
+.app:fullscreen .fullscreen-toolbar { position:fixed; z-index:10; right:max(10px,env(safe-area-inset-right)); top:max(10px,env(safe-area-inset-top)); display:flex; gap:6px; padding:6px; border:1px solid var(--line); border-radius:12px; background:#fff; box-shadow:0 4px 20px #17202b33; }
+.app:fullscreen .fullscreen-toolbar button { min-height:36px; padding:8px 11px; font-size:13px; white-space:nowrap; }
+.app:fullscreen .question-nav { position:fixed; z-index:10; top:50%; transform:translateY(-50%); display:grid; place-items:center; width:44px; height:60px; padding:0; border-radius:12px; font-size:26px; box-shadow:0 3px 14px #17202b33; }
+.app:fullscreen #previous-question { left:max(8px,env(safe-area-inset-left)); }
+.app:fullscreen #next-question { right:max(8px,env(safe-area-inset-right)); }
+.app.single-question .problem-cell { display:none; }
+.app.single-question .problem-cell.active-question { display:flex; grid-column:1/-1; grid-row:1/-1; align-items:center; }
+.app.single-question .problem-cell.active-question .problem { font-size:calc(var(--font) * 2); }
+.app.single-question .problem-cell.active-question .answer-space { height:1.2em; }
+.app.single-question .problem-cell.active-question .answer-key { font-size:10pt; }
+.app.single-question .sheet:not(.active-sheet) { display:none; }
 @media print {
   @page { size:A4; margin:0; }
   html,body { width:var(--page-width,210mm); height:auto; min-height:var(--page-height,297mm); margin:0 !important; padding:0 !important; background:#fff; }
   .app,.workspace,.preview-panel,.paper-wrap { display:block; width:var(--page-width,210mm); height:var(--page-height,297mm); max-width:none; margin:0; padding:0; overflow:visible; }
-  .topbar,.controls,.preview-head,.fullscreen-toolbar { display:none !important; }
+  .topbar,.controls,.preview-head,.fullscreen-toolbar,.answer-reveal,.question-nav { display:none !important; }
   .app,.workspace,.preview-panel,.paper-wrap,#pages { height:auto !important; min-height:0 !important; overflow:visible !important; }
   #pages { display:block; }
   .sheet { width:var(--page-width,210mm); height:var(--page-height,297mm); margin:0; box-shadow:none; break-after:page; page-break-after:always; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   .sheet { zoom:1 !important; }
+  .app.single-question .sheet { display:flex !important; }
+  .app.single-question .problem-cell { display:flex !important; grid-column:auto; grid-row:auto; }
   .sheet:last-child { break-after:avoid; page-break-after:auto; }
 }
 </style>
@@ -128,6 +144,7 @@ input[type=text] { width:100%; }
         <label class="field">ระยะห่างระหว่างตัวเลข (มม.)<input id="digit-gap" type="number" min="0" max="10" step="0.1" value="2"></label>
         <label class="field">ขอบกระดาษ (มม.)<input id="page-margin" type="number" min="3" max="20" step="1" value="9"></label>
         <label class="field full">หัวกระดาษ (เว้นว่างได้)<input id="title" type="text" value="แบบฝึกหัดคณิตศาสตร์" maxlength="45"></label>
+        <label class="field full"><span><input id="print-answers" type="checkbox"> เฉลย (พิมพ์คำตอบเล็ก ๆ ท้ายแต่ละข้อ)</span></label>
       </div>
       <label class="toggle"><input id="borders" type="checkbox" checked> แสดงกรอบช่องโจทย์ (ช่วยดูระยะก่อนพิมพ์)</label>
       <div class="actions"><button id="generate">สุ่มโจทย์ชุดใหม่</button><button id="print" class="secondary">พิมพ์ / บันทึก PDF</button><button id="fullscreen" class="secondary">เต็มจอ</button></div>
@@ -138,7 +155,9 @@ input[type=text] { width:100%; }
       <div class="paper-wrap"><div id="pages"><article id="sheet" class="sheet"><div id="sheet-title" class="sheet-title"></div><div id="problem-grid" class="problem-grid"></div></article></div></div>
     </section>
   </div>
-  <div class="fullscreen-toolbar" aria-label="เครื่องมือโหมดเต็มจอ"><button id="fullscreen-generate">สุ่มโจทย์ใหม่</button><button id="exit-fullscreen" class="secondary">ออกจากเต็มจอ</button></div>
+  <button id="answer-reveal" class="answer-reveal" aria-label="กดค้างเพื่อดูคำตอบ" aria-pressed="false">กดค้างดูเฉลย</button>
+  <button id="previous-question" class="question-nav" aria-label="ข้อก่อนหน้า">‹</button><button id="next-question" class="question-nav" aria-label="ข้อถัดไป">›</button>
+  <div class="fullscreen-toolbar" aria-label="เครื่องมือโหมดเต็มจอ"><button id="fullscreen-generate">สุ่มใหม่</button><button id="single-question" class="secondary" aria-pressed="false">ดูทีละข้อ</button><button id="exit-fullscreen" class="secondary">ออก</button></div>
 </main>
 <script>
 'use strict';
@@ -215,10 +234,29 @@ function problemNode(q) {
     const answer=document.createElement('div'); answer.className='answer-space'; vertical.append(answer);
     problem.append(vertical);
   }
-  cell.append(problem); return cell;
+  cell.append(problem);
+  const answer=document.createElement('div'); answer.className='answer-key'; answer.textContent=`เฉลย: ${answerText(q)}`; cell.append(answer);
+  return cell;
+}
+function answerText(q) {
+  if(q.kind==='add') return q.a+q.b;
+  if(q.kind==='sub') return q.a-q.b;
+  if(q.kind==='mul') return q.a*q.b;
+  const quotient=Math.floor(q.a/q.b), remainder=q.a%q.b;
+  return remainder ? `${quotient} เศษ ${remainder}` : quotient;
 }
 let currentPages=[];
 let sheetNodes=[$('sheet')];
+let activeQuestion=0;
+function updateQuestionView() {
+  const cells=sheetNodes.flatMap(sheet=>Array.from(sheet.querySelectorAll('.problem-cell')));
+  const total=cells.length;
+  activeQuestion=Math.max(0,Math.min(activeQuestion,total-1));
+  cells.forEach((cell,index)=>cell.classList.toggle('active-question',index===activeQuestion));
+  sheetNodes.forEach((sheet,index)=>sheet.classList.toggle('active-sheet',Math.floor(activeQuestion/Math.max(1,integer('rows',4)*integer('cols',5)))===index));
+  $('previous-question').disabled=activeQuestion<=0;
+  $('next-question').disabled=activeQuestion>=total-1;
+}
 function fitPreview() {
   const landscape=$('orientation').value==='landscape';
   const sheetWidth=(landscape?297:210)*96/25.4;
@@ -256,6 +294,7 @@ function render(regenerate=false) {
       const sheet=sheetNodes[i];
       const grid=i===0?$('problem-grid'):sheet.querySelector('.problem-grid');
       grid.replaceChildren(...currentPages[i].map(problemNode));
+      grid.querySelectorAll('.problem-cell').forEach((cell,j)=>cell.dataset.question=String(i*count+j));
       grid.classList.toggle('show-borders',$('borders').checked);
       const margin=Math.max(3,Math.min(20,integer('page-margin',9)));
       const pad=Math.max(0,Math.min(12,integer('cell-pad',2)));
@@ -267,10 +306,13 @@ function render(regenerate=false) {
       sheet.style.setProperty('--pad',`${pad}mm`); sheet.style.setProperty('--margin',`${margin}mm`);
       sheet.style.setProperty('--number-gap',`${numberGap}mm`); sheet.style.setProperty('--digit-gap',`${digitGap}mm`);
       sheet.style.setProperty('--font',`${font}pt`);
+      sheet.classList.toggle('print-answers',$('print-answers').checked);
       const title=i===0?$('sheet-title'):sheet.querySelector('.sheet-title'); title.textContent=$('title').value.trim();
     }
     $('count-label').textContent=`${pageCount} หน้า · หน้า ละ ${count} ข้อ (${rows} × ${cols})`;
     pages.append(...sheetNodes);
+    if(regenerate) activeQuestion=0;
+    updateQuestionView();
   } catch (error) { hint.textContent=error.message; }
 }
 $('generate').addEventListener('click',() => render(true));
@@ -283,8 +325,43 @@ $('fullscreen').addEventListener('click',async () => {
   } catch(error) { $('hint').textContent='เบราว์เซอร์นี้ไม่อนุญาตให้เปิดโหมดเต็มจอ'; }
 });
 $('exit-fullscreen').addEventListener('click',() => document.exitFullscreen?.());
-document.addEventListener('fullscreenchange',() => requestAnimationFrame(fitPreview));
-for (const id of ['orientation','rows','cols','page-count','font-size','cell-pad','number-gap','digit-gap','page-margin','title','borders']) $(id).addEventListener('change',() => render(false));
+function setQuestionOffset(delta) { activeQuestion+=delta; updateQuestionView(); }
+$('single-question').addEventListener('click',() => {
+  const enabled=!$('app').classList.contains('single-question');
+  $('app').classList.toggle('single-question',enabled);
+  $('single-question').setAttribute('aria-pressed',String(enabled));
+  $('single-question').textContent=enabled?'ดูทุกข้อ':'ดูทีละข้อ';
+  updateQuestionView();
+});
+$('previous-question').addEventListener('click',() => setQuestionOffset(-1));
+$('next-question').addEventListener('click',() => setQuestionOffset(1));
+const reveal=$('answer-reveal');
+function setAnswerReveal(show) {
+  $('app').classList.toggle('answer-reveal-active',show);
+  reveal.setAttribute('aria-pressed',String(show));
+  reveal.textContent=show?'ปล่อยเพื่อซ่อน':'กดค้างดูเฉลย';
+}
+reveal.addEventListener('pointerdown',event=>{ event.preventDefault(); reveal.setPointerCapture(event.pointerId); setAnswerReveal(true); });
+for(const eventName of ['pointerup','pointercancel','lostpointercapture']) reveal.addEventListener(eventName,()=>setAnswerReveal(false));
+reveal.addEventListener('keydown',event=>{ if(event.code==='Space'||event.code==='Enter') { event.preventDefault(); setAnswerReveal(true); } });
+reveal.addEventListener('keyup',event=>{ if(event.code==='Space'||event.code==='Enter') setAnswerReveal(false); });
+reveal.addEventListener('blur',()=>setAnswerReveal(false));
+window.addEventListener('blur',()=>setAnswerReveal(false));
+reveal.addEventListener('contextmenu',event=>event.preventDefault());
+document.addEventListener('keydown',event=>{
+  if(!document.fullscreenElement) return;
+  if(event.key==='ArrowLeft') setQuestionOffset(-1);
+  if(event.key==='ArrowRight') setQuestionOffset(1);
+});
+document.addEventListener('fullscreenchange',() => requestAnimationFrame(()=>{
+  if(!document.fullscreenElement) {
+    $('app').classList.remove('single-question');
+    $('single-question').setAttribute('aria-pressed','false');
+    $('single-question').textContent='ดูทีละข้อ';
+  }
+  updateQuestionView(); fitPreview();
+}));
+for (const id of ['orientation','rows','cols','page-count','font-size','cell-pad','number-gap','digit-gap','page-margin','title','borders','print-answers']) $(id).addEventListener('change',() => render(false));
 for (const id of [...configRows.map(r=>r[0]),'add-digits','sub-digits','mul-a-digits','mul-b-digits','div-exact-a','div-exact-b','div-rem-a','div-rem-b']) $(id).addEventListener('change',() => render(true));
 render(true);
 </script>
