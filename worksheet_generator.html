@@ -94,17 +94,23 @@ input[type=text] { width:100%; }
 .app.single-question .problem-cell.active-question .answer-value { min-height:1em; }
 .app.single-question .sheet:not(.active-sheet) { display:none; }
 .question-counter,.drawing-canvas { display:none; }
+.writing-toolbar { display:none; }
 .app:fullscreen .question-counter { position:fixed; z-index:10; left:50%; bottom:max(12px,env(safe-area-inset-bottom)); transform:translateX(-50%); display:none; padding:8px 14px; border:1px solid var(--line); border-radius:999px; background:#fff; color:var(--ink); box-shadow:0 3px 14px #17202b33; font-weight:700; font-size:16px; white-space:nowrap; }
 .app:fullscreen.single-question .question-counter { display:block; }
 .app:fullscreen .drawing-canvas { position:fixed; z-index:8; inset:0; display:block; width:100vw; height:100vh; height:100dvh; pointer-events:none; }
 .app:fullscreen.draw-mode .drawing-canvas { pointer-events:auto; touch-action:none; cursor:crosshair; }
+.app:fullscreen .writing-toolbar { position:fixed; z-index:11; left:max(10px,env(safe-area-inset-left)); top:max(10px,env(safe-area-inset-top)); display:grid; gap:8px; width:min(210px,calc(100vw - 20px)); padding:10px; border:1px solid var(--line); border-radius:12px; background:#fffF; box-shadow:0 4px 20px #17202b33; }
+.writing-toolbar h2 { margin:0; font-size:13px; }
+.writing-toolbar button,.writing-toolbar select { min-height:36px; padding:7px 9px; font-size:12px; white-space:nowrap; }
+.writing-controls { display:flex; flex-wrap:wrap; gap:6px; }
+.writing-options { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.writing-toolbar .field { font-size:11px; }
 .app:fullscreen.draw-mode #draw-toggle { background:#b42318; color:#fff; }
-.app:fullscreen:not(.draw-mode) #clear-drawing { display:none; }
 @media print {
   @page { size:A4; margin:0; }
   html,body { width:var(--page-width,210mm); height:auto; min-height:var(--page-height,297mm); margin:0 !important; padding:0 !important; background:#fff; }
   .app,.workspace,.preview-panel,.paper-wrap { display:block; width:var(--page-width,210mm); height:var(--page-height,297mm); max-width:none; margin:0; padding:0; overflow:visible; }
-  .topbar,.controls,.preview-head,.fullscreen-toolbar,.answer-reveal,.question-nav,.question-counter,.drawing-canvas { display:none !important; }
+  .topbar,.controls,.preview-head,.fullscreen-toolbar,.writing-toolbar,.answer-reveal,.question-nav,.question-counter,.drawing-canvas { display:none !important; }
   .app,.workspace,.preview-panel,.paper-wrap,#pages { height:auto !important; min-height:0 !important; overflow:visible !important; }
   #pages { display:block; }
   .sheet { width:var(--page-width,210mm); height:var(--page-height,297mm); margin:0; box-shadow:none; break-after:page; page-break-after:always; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -171,7 +177,15 @@ input[type=text] { width:100%; }
   </div>
   <button id="answer-reveal" class="answer-reveal" aria-label="กดค้างเพื่อดูคำตอบ" aria-pressed="false">กดค้างดูเฉลย</button>
   <button id="previous-question" class="question-nav" aria-label="ข้อก่อนหน้า">‹</button><button id="next-question" class="question-nav" aria-label="ข้อถัดไป">›</button>
-  <div class="fullscreen-toolbar" aria-label="เครื่องมือโหมดเต็มจอ"><button id="fullscreen-generate">สุ่มใหม่</button><button id="single-question" class="secondary" aria-pressed="false">ดูทีละข้อ</button><button id="draw-toggle" class="secondary" aria-pressed="false">ทำเลย</button><button id="clear-drawing" class="secondary">ล้าง</button><button id="exit-fullscreen" class="secondary">ออก</button></div>
+  <div class="fullscreen-toolbar" aria-label="เครื่องมือโหมดเต็มจอ"><button id="fullscreen-generate">สุ่มใหม่</button><button id="single-question" class="secondary" aria-pressed="false">ดูทีละข้อ</button><button id="exit-fullscreen" class="secondary">ออก</button></div>
+  <section class="writing-toolbar" aria-label="เครื่องมือเขียนคำตอบ">
+    <h2>เครื่องมือเขียน</h2>
+    <div class="writing-controls"><button id="draw-toggle">ทำเลย</button><button id="undo-drawing" class="secondary">ย้อนกลับ</button><button id="clear-drawing" class="secondary">ล้างทั้งหมด</button></div>
+    <div class="writing-options">
+      <label class="field">สี<select id="pen-color"><option value="#17202b">ดำ</option><option value="#c62828">แดง</option><option value="#1565c0">น้ำเงิน</option><option value="#2e7d32">เขียว</option></select></label>
+      <label class="field">ขนาด<select id="pen-size"><option value="2">เล็ก</option><option value="4" selected>กลาง</option><option value="7">ใหญ่</option><option value="10">ใหญ่มาก</option></select></label>
+    </div>
+  </section>
   <output id="question-counter" class="question-counter" aria-live="polite"></output>
   <canvas id="drawing-canvas" class="drawing-canvas" aria-label="พื้นที่เขียนคำตอบด้วยลายมือ"></canvas>
 </main>
@@ -287,6 +301,7 @@ function updateQuestionView() {
   sheetNodes.forEach((sheet,index)=>sheet.classList.toggle('active-sheet',Math.floor(activeQuestion/Math.max(1,integer('rows',4)*integer('cols',5)))===index));
   $('previous-question').disabled=activeQuestion<=0;
   $('next-question').disabled=activeQuestion>=total-1;
+  if(typeof redrawDrawings==='function') redrawDrawings();
 }
 function fitPreview() {
   const landscape=$('orientation').value==='landscape';
@@ -297,16 +312,58 @@ function fitPreview() {
 const drawingCanvas=$('drawing-canvas');
 const drawingContext=drawingCanvas.getContext('2d');
 let drawing=false;
+let currentStroke=null;
+const questionDrawings=new Map();
+const drawingHistory=[];
+function questionCells() { return sheetNodes.flatMap(sheet=>Array.from(sheet.querySelectorAll('.problem-cell'))); }
+function drawingCellAt(x,y) {
+  return questionCells().find(cell=>{
+    const rect=cell.getBoundingClientRect();
+    return rect.width>0&&rect.height>0&&x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom;
+  });
+}
+function drawStroke(stroke,rect) {
+  if(!stroke.points.length) return;
+  drawingContext.beginPath(); drawingContext.strokeStyle=stroke.color; drawingContext.lineWidth=stroke.width;
+  stroke.points.forEach((point,index)=>{
+    const x=rect.left+point[0]*rect.width, y=rect.top+point[1]*rect.height;
+    if(index===0) drawingContext.moveTo(x,y); else drawingContext.lineTo(x,y);
+  });
+  drawingContext.stroke();
+}
+function redrawDrawings() {
+  drawingContext.clearRect(0,0,window.innerWidth,window.innerHeight);
+  for(const cell of questionCells()) {
+    const question=Number(cell.dataset.question), rect=cell.getBoundingClientRect();
+    if(!rect.width||!rect.height) continue;
+    for(const stroke of questionDrawings.get(question)||[]) drawStroke(stroke,rect);
+    if(currentStroke?.question===question) drawStroke(currentStroke,rect);
+  }
+}
+function clearAllDrawings() { questionDrawings.clear(); drawingHistory.length=0; currentStroke=null; drawing=false; redrawDrawings(); }
+function finishStroke() {
+  if(currentStroke?.points.length) {
+    const strokes=questionDrawings.get(currentStroke.question)||[]; strokes.push(currentStroke); questionDrawings.set(currentStroke.question,strokes);
+    drawingHistory.push(currentStroke.question);
+  }
+  currentStroke=null; drawing=false; redrawDrawings();
+}
+function undoDrawing() {
+  const question=drawingHistory.pop(); if(question===undefined) return;
+  const strokes=questionDrawings.get(question)||[];
+  strokes.pop();
+  if(strokes.length) questionDrawings.set(question,strokes); else questionDrawings.delete(question);
+  redrawDrawings();
+}
 function resizeDrawingCanvas() {
   const scale=window.devicePixelRatio||1;
   drawingCanvas.width=Math.round(window.innerWidth*scale);
   drawingCanvas.height=Math.round(window.innerHeight*scale);
   drawingContext.setTransform(scale,0,0,scale,0,0);
-  drawingContext.lineCap='round'; drawingContext.lineJoin='round'; drawingContext.lineWidth=4; drawingContext.strokeStyle='#17202b';
+  drawingContext.lineCap='round'; drawingContext.lineJoin='round'; redrawDrawings();
 }
-function clearDrawing() { drawingContext.clearRect(0,0,window.innerWidth,window.innerHeight); }
 function setDrawingMode(enabled) {
-  if(!enabled) drawing=false;
+  if(!enabled) finishStroke();
   $('app').classList.toggle('draw-mode',enabled);
   $('draw-toggle').setAttribute('aria-pressed',String(enabled));
   $('draw-toggle').textContent=enabled?'จบการเขียน':'ทำเลย';
@@ -317,20 +374,26 @@ function drawingPoint(event) {
 }
 drawingCanvas.addEventListener('pointerdown',event=>{
   if(!document.fullscreenElement||!$('app').classList.contains('draw-mode')) return;
+  const cell=drawingCellAt(event.clientX,event.clientY); if(!cell) return;
   event.preventDefault(); drawing=true; drawingCanvas.setPointerCapture(event.pointerId);
-  const [x,y]=drawingPoint(event); drawingContext.beginPath(); drawingContext.moveTo(x,y); drawingContext.lineTo(x+.01,y+.01); drawingContext.stroke();
+  const question=Number(cell.dataset.question),rect=cell.getBoundingClientRect(),point=drawingPoint(event);
+  currentStroke={question,color:$('pen-color').value,width:Number($('pen-size').value),points:[[Math.min(1,Math.max(0,(point[0]-rect.left)/rect.width)),Math.min(1,Math.max(0,(point[1]-rect.top)/rect.height))]]};
+  redrawDrawings();
 });
 drawingCanvas.addEventListener('pointermove',event=>{
-  if(!drawing) return;
-  const [x,y]=drawingPoint(event); drawingContext.lineTo(x,y); drawingContext.stroke();
+  if(!drawing||!currentStroke) return;
+  const cell=questionCells().find(node=>Number(node.dataset.question)===currentStroke.question); if(!cell) return;
+  const rect=cell.getBoundingClientRect(),point=drawingPoint(event);
+  currentStroke.points.push([Math.min(1,Math.max(0,(point[0]-rect.left)/rect.width)),Math.min(1,Math.max(0,(point[1]-rect.top)/rect.height))]);
+  redrawDrawings();
 });
-for(const eventName of ['pointerup','pointercancel','lostpointercapture']) drawingCanvas.addEventListener(eventName,()=>{ drawing=false; });
+for(const eventName of ['pointerup','pointercancel','lostpointercapture']) drawingCanvas.addEventListener(eventName,finishStroke);
 window.addEventListener('resize',resizeDrawingCanvas);
+document.addEventListener('scroll',redrawDrawings,true);
 resizeDrawingCanvas();
 new ResizeObserver(fitPreview).observe(document.querySelector('.paper-wrap'));
 function render(regenerate=false) {
   const hint=$('hint'); hint.textContent='';
-  if(regenerate) clearDrawing();
   try {
     const rows=Math.max(1,Math.min(12,integer('rows',5)));
     const cols=Math.max(1,Math.min(8,integer('cols',5)));
@@ -346,6 +409,7 @@ function render(regenerate=false) {
     fitPreview();
     const count=rows*cols;
     if (regenerate || currentPages.length!==pageCount || currentPages.some(page=>page.length!==count)) {
+      clearAllDrawings();
       currentPages=Array.from({length:pageCount},()=>setQuestionTypes(count).map(mixedQuestion));
     }
     const pages=$('pages');
@@ -409,10 +473,9 @@ $('fullscreen').addEventListener('click',async () => {
   } catch(error) { $('hint').textContent='เบราว์เซอร์นี้ไม่อนุญาตให้เปิดโหมดเต็มจอ'; }
 });
 $('exit-fullscreen').addEventListener('click',() => document.exitFullscreen?.());
-function setQuestionOffset(delta) { activeQuestion+=delta; clearDrawing(); updateQuestionView(); }
+function setQuestionOffset(delta) { activeQuestion+=delta; updateQuestionView(); }
 $('single-question').addEventListener('click',() => {
   const enabled=!$('app').classList.contains('single-question');
-  clearDrawing();
   $('app').classList.toggle('single-question',enabled);
   $('single-question').setAttribute('aria-pressed',String(enabled));
   $('single-question').textContent=enabled?'ดูทุกข้อ':'ดูทีละข้อ';
@@ -422,7 +485,8 @@ $('draw-toggle').addEventListener('click',()=>{
   const enabled=!$('app').classList.contains('draw-mode');
   setDrawingMode(enabled);
 });
-$('clear-drawing').addEventListener('click',clearDrawing);
+$('undo-drawing').addEventListener('click',undoDrawing);
+$('clear-drawing').addEventListener('click',clearAllDrawings);
 $('previous-question').addEventListener('click',() => setQuestionOffset(-1));
 $('next-question').addEventListener('click',() => setQuestionOffset(1));
 const reveal=$('answer-reveal');
@@ -448,7 +512,7 @@ document.addEventListener('fullscreenchange',() => requestAnimationFrame(()=>{
     $('app').classList.remove('single-question');
     $('single-question').setAttribute('aria-pressed','false');
     $('single-question').textContent='ดูทีละข้อ';
-    setDrawingMode(false); clearDrawing();
+    setDrawingMode(false);
   }
   resizeDrawingCanvas(); updateQuestionView(); fitPreview();
 }));
