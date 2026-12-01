@@ -103,14 +103,23 @@ input[type=text] { width:100%; }
 .app:fullscreen .drawing-canvas { position:absolute; z-index:8; inset:0; display:block; width:100%; height:100%; pointer-events:none; }
 .app:fullscreen.draw-mode .drawing-canvas { pointer-events:auto; touch-action:none; cursor:crosshair; }
 .app:fullscreen .writing-menu-toggle { position:fixed; z-index:12; right:max(12px,env(safe-area-inset-right)); bottom:max(12px,env(safe-area-inset-bottom)); display:grid; place-items:center; width:48px; height:48px; padding:0; border-radius:50%; font-size:23px; box-shadow:0 4px 18px #17202b44; }
-.app:fullscreen .writing-toolbar { position:fixed; z-index:12; right:max(12px,env(safe-area-inset-right)); bottom:calc(max(12px,env(safe-area-inset-bottom)) + 58px); display:none; gap:8px; width:min(210px,calc(100vw - 24px)); max-height:70dvh; overflow:auto; padding:10px; border:1px solid var(--line); border-radius:12px; background:#fffffff2; box-shadow:0 4px 20px #17202b33; }
-.app:fullscreen.writing-menu-open .writing-toolbar { display:grid; }
-.writing-toolbar h2 { margin:0; font-size:13px; }
-.writing-toolbar button,.writing-toolbar select { min-height:36px; padding:7px 9px; font-size:12px; white-space:nowrap; }
-.writing-session,.writing-controls,.writing-options { display:grid; grid-template-columns:1fr; gap:8px; }
-.writing-controls { padding-top:8px; border-top:1px solid var(--line); }
-.writing-clear { padding-top:8px; border-top:1px solid var(--line); }
-.writing-toolbar .field { font-size:11px; }
+.app:fullscreen .writing-toolbar { position:fixed; z-index:12; right:max(12px,env(safe-area-inset-right)); bottom:calc(max(12px,env(safe-area-inset-bottom)) + 58px); display:none; padding:6px; border:1px solid var(--line); border-radius:12px; background:#fffffff2; box-shadow:0 4px 20px #17202b33; }
+.app:fullscreen.writing-menu-open .writing-toolbar { display:block; }
+.writing-actions { display:flex; align-items:center; gap:5px; }
+.writing-actions button { display:grid; place-items:center; width:40px; height:40px; min-height:40px; padding:0; border-radius:9px; background:#e9eef7; color:#20314b; }
+.writing-actions button:hover { background:#dce5f3; }
+.writing-actions button[aria-pressed="true"] { background:#b42318; color:#fff; }
+.writing-actions svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.writing-actions .palette-anchor { position:relative; }
+.color-indicator { width:20px; height:20px; border:2px solid #fff; border-radius:50%; box-shadow:0 0 0 1px #667085; background:var(--selected-pen-color,#17202b); }
+.stroke-indicator { display:block; width:24px; height:var(--selected-pen-size,4px); border-radius:99px; background:#17202b; }
+.writing-popover { position:absolute; right:0; bottom:calc(100% + 7px); display:none; gap:5px; padding:6px; border:1px solid var(--line); border-radius:10px; background:#fff; box-shadow:0 4px 14px #17202b33; }
+.app.writing-color-open #color-palette,.app.writing-size-open #size-palette { display:flex; }
+.writing-popover button { width:36px; height:36px; min-height:36px; border-radius:8px; padding:0; }
+.color-choice { width:20px; height:20px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px #667085; }
+.color-popover button[aria-pressed="true"] { background:#dce5f3; box-shadow:inset 0 0 0 2px var(--accent); }
+.size-choice { display:block; width:23px; height:var(--sample-size); min-height:0; border-radius:99px; background:#17202b; }
+.size-popover button[aria-pressed="true"] { background:#dce5f3; box-shadow:inset 0 0 0 2px var(--accent); }
 .app:fullscreen.draw-mode #draw-toggle { background:#b42318; color:#fff; }
 @media print {
   @page { size:A4; margin:0; }
@@ -185,16 +194,31 @@ input[type=text] { width:100%; }
   <button id="answer-reveal" class="answer-reveal" aria-label="กดค้างเพื่อดูคำตอบ" aria-pressed="false">กดค้างดูเฉลย</button>
   <button id="previous-question" class="question-nav" aria-label="ข้อก่อนหน้า">‹</button><button id="next-question" class="question-nav" aria-label="ข้อถัดไป">›</button>
   <div class="fullscreen-toolbar" aria-label="เครื่องมือโหมดเต็มจอ"><button id="fullscreen-generate">สุ่มใหม่</button><button id="single-question" class="secondary" aria-pressed="false">ดูทีละข้อ</button><button id="exit-fullscreen" class="secondary">ออก</button></div>
-  <button id="writing-menu-toggle" class="writing-menu-toggle" aria-label="เปิดเครื่องมือเขียน" aria-expanded="false" title="เครื่องมือเขียน">✎</button>
+  <button id="writing-menu-toggle" class="writing-menu-toggle" aria-label="เปิดเครื่องมือเขียน" aria-expanded="false" aria-controls="writing-toolbar" title="เครื่องมือเขียน">✎</button>
   <section id="writing-toolbar" class="writing-toolbar" aria-label="เครื่องมือเขียนคำตอบ">
-    <h2>เครื่องมือเขียน</h2>
-    <div class="writing-session"><button id="draw-toggle">ทำเลย</button></div>
-    <div class="writing-controls"><button id="undo-drawing" class="secondary">ย้อนกลับ</button></div>
-    <div class="writing-options">
-      <label class="field">สี<select id="pen-color"><option value="#17202b">ดำ</option><option value="#c62828">แดง</option><option value="#1565c0">น้ำเงิน</option><option value="#2e7d32">เขียว</option></select></label>
-      <label class="field">ขนาด<select id="pen-size"><option value="2">เล็ก</option><option value="4" selected>กลาง</option><option value="7">ใหญ่</option><option value="10">ใหญ่มาก</option></select></label>
+    <div class="writing-actions">
+      <button id="draw-toggle" type="button" aria-label="เริ่มเขียน" aria-pressed="false" title="เริ่มเขียน"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.5-.8 4.3 4.3-.8L20 7.5 16.5 4 4 16.5Z"/><path d="m14.8 5.7 3.5 3.5"/></svg></button>
+      <button id="undo-drawing" type="button" aria-label="ย้อนกลับ" title="ย้อนกลับ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-2"/></svg></button>
+      <button id="clear-drawing" type="button" aria-label="ล้างทั้งหมด" title="ล้างทั้งหมด"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5"/></svg></button>
+      <div class="palette-anchor">
+        <button id="color-toggle" type="button" aria-label="เลือกสี" aria-expanded="false" aria-controls="color-palette" title="สี"><span id="color-indicator" class="color-indicator"></span></button>
+        <div id="color-palette" class="writing-popover color-popover" role="group" aria-label="เลือกสีปากกา">
+          <button type="button" class="color-choice-button" data-color="#17202b" aria-label="ดำ" aria-pressed="true" title="ดำ"><span class="color-choice" style="background:#17202b"></span></button>
+          <button type="button" class="color-choice-button" data-color="#c62828" aria-label="แดง" aria-pressed="false" title="แดง"><span class="color-choice" style="background:#c62828"></span></button>
+          <button type="button" class="color-choice-button" data-color="#1565c0" aria-label="น้ำเงิน" aria-pressed="false" title="น้ำเงิน"><span class="color-choice" style="background:#1565c0"></span></button>
+          <button type="button" class="color-choice-button" data-color="#2e7d32" aria-label="เขียว" aria-pressed="false" title="เขียว"><span class="color-choice" style="background:#2e7d32"></span></button>
+        </div>
+      </div>
+      <div class="palette-anchor">
+        <button id="size-toggle" type="button" aria-label="เลือกความหนาเส้น" aria-expanded="false" aria-controls="size-palette" title="ขนาดเส้น"><span id="stroke-indicator" class="stroke-indicator"></span></button>
+        <div id="size-palette" class="writing-popover size-popover" role="group" aria-label="เลือกความหนาเส้น">
+          <button type="button" class="size-choice-button" data-size="2" aria-label="เส้นเล็ก" aria-pressed="false" title="เล็ก"><span class="size-choice" style="--sample-size:2px"></span></button>
+          <button type="button" class="size-choice-button" data-size="4" aria-label="เส้นกลาง" aria-pressed="true" title="กลาง"><span class="size-choice" style="--sample-size:4px"></span></button>
+          <button type="button" class="size-choice-button" data-size="7" aria-label="เส้นใหญ่" aria-pressed="false" title="ใหญ่"><span class="size-choice" style="--sample-size:7px"></span></button>
+          <button type="button" class="size-choice-button" data-size="10" aria-label="เส้นใหญ่มาก" aria-pressed="false" title="ใหญ่มาก"><span class="size-choice" style="--sample-size:10px"></span></button>
+        </div>
+      </div>
     </div>
-    <div class="writing-clear"><button id="clear-drawing" class="secondary">ล้างทั้งหมด</button></div>
   </section>
   <output id="question-counter" class="question-counter" aria-live="polite"></output>
 </main>
@@ -325,6 +349,8 @@ function fitPreview() {
 }
 let drawing=false;
 let currentStroke=null;
+let penColor='#17202b';
+let penSize=4;
 const questionDrawings=new Map();
 const drawingHistory=[];
 const drawingContexts=new WeakMap();
@@ -393,7 +419,7 @@ function setupDrawingCanvas(canvas) {
     const rect=drawingAnchor(cell).getBoundingClientRect(); if(!rect.width||!rect.height) return;
     event.preventDefault(); drawing=true; canvas.setPointerCapture(event.pointerId);
     const question=Number(cell.dataset.question);
-    currentStroke={question,color:$('pen-color').value,width:Number($('pen-size').value),points:[[(event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height]]};
+    currentStroke={question,color:penColor,width:penSize,points:[[(event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height]]};
     redrawDrawings();
   });
   canvas.addEventListener('pointermove',event=>{
@@ -423,7 +449,8 @@ function setDrawingMode(enabled) {
   if(!enabled) finishStroke();
   $('app').classList.toggle('draw-mode',enabled);
   $('draw-toggle').setAttribute('aria-pressed',String(enabled));
-  $('draw-toggle').textContent=enabled?'จบการเขียน':'ทำเลย';
+  $('draw-toggle').setAttribute('aria-label',enabled?'จบการเขียน':'เริ่มเขียน');
+  $('draw-toggle').title=enabled?'จบการเขียน':'เริ่มเขียน';
 }
 window.addEventListener('resize',resizeDrawingCanvases);
 document.addEventListener('scroll',redrawDrawings,true);
@@ -524,6 +551,14 @@ function setWritingMenu(open) {
   $('app').classList.toggle('writing-menu-open',open);
   $('writing-menu-toggle').setAttribute('aria-expanded',String(open));
   $('writing-menu-toggle').setAttribute('aria-label',open?'ปิดเครื่องมือเขียน':'เปิดเครื่องมือเขียน');
+  if(!open) { setWritingPalette('color',false); setWritingPalette('size',false); }
+}
+function setWritingPalette(which,open) {
+  const other=which==='color'?'size':'color';
+  $('app').classList.toggle(`writing-${which}-open`,open);
+  if(open) $('app').classList.remove(`writing-${other}-open`);
+  $(`${which}-toggle`).setAttribute('aria-expanded',String(open));
+  if(open) $(`${other}-toggle`).setAttribute('aria-expanded','false');
 }
 $('writing-menu-toggle').addEventListener('click',()=>setWritingMenu(!$('app').classList.contains('writing-menu-open')));
 document.addEventListener('pointerdown',event=>{
@@ -541,6 +576,20 @@ $('draw-toggle').addEventListener('click',()=>{
   const enabled=!$('app').classList.contains('draw-mode');
   setDrawingMode(enabled);
 });
+$('color-toggle').addEventListener('click',()=>setWritingPalette('color',!$('app').classList.contains('writing-color-open')));
+$('size-toggle').addEventListener('click',()=>setWritingPalette('size',!$('app').classList.contains('writing-size-open')));
+document.querySelectorAll('.color-choice-button').forEach(button=>button.addEventListener('click',()=>{
+  penColor=button.dataset.color;
+  $('color-indicator').style.setProperty('--selected-pen-color',penColor);
+  document.querySelectorAll('.color-choice-button').forEach(choice=>choice.setAttribute('aria-pressed',String(choice===button)));
+  setWritingPalette('color',false);
+}));
+document.querySelectorAll('.size-choice-button').forEach(button=>button.addEventListener('click',()=>{
+  penSize=Number(button.dataset.size);
+  $('stroke-indicator').style.setProperty('--selected-pen-size',`${penSize}px`);
+  document.querySelectorAll('.size-choice-button').forEach(choice=>choice.setAttribute('aria-pressed',String(choice===button)));
+  setWritingPalette('size',false);
+}));
 $('undo-drawing').addEventListener('click',undoDrawing);
 $('clear-drawing').addEventListener('click',clearAllDrawings);
 $('previous-question').addEventListener('click',() => setQuestionOffset(-1));
